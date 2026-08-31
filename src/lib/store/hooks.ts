@@ -6,6 +6,10 @@ import { useStore } from "./index";
 
 export type FeedScope = "all" | "following";
 
+/** Filtro de tipo do feed (chips Tudo/Avaliações/Concluídos) — espelha o
+ * slug aceito pelo `?tipo=` de GET /api/feed. "all" não filtra. */
+export type FeedTipo = "all" | "avaliacoes" | "concluidos";
+
 /** Pagina uma URL do feed (/api/feed) por cursor — usado por useFeed
  * (eventos) e useLikedReviews (reviews curtidas), que só diferem no scope e
  * no tipo do item. */
@@ -63,8 +67,9 @@ function usePaginatedFeed<T>(url: string) {
 /** Feed unificado (stream), paginado por cursor. "following" retorna lista
  * vazia (com emptyReason: "no_follows") quando o usuário não segue ninguém —
  * sem cair pro "all". */
-export function useFeed(scope: FeedScope) {
-  return usePaginatedFeed<ApiFeedEvent>(`/api/feed?scope=${scope}`);
+export function useFeed(scope: FeedScope, tipo: FeedTipo = "all") {
+  const url = tipo === "all" ? `/api/feed?scope=${scope}` : `/api/feed?scope=${scope}&tipo=${tipo}`;
+  return usePaginatedFeed<ApiFeedEvent>(url);
 }
 
 /** Reviews curtidas pelo usuário (aba "Curtidas" do perfil) — continua lendo

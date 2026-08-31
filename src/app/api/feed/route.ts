@@ -2,9 +2,17 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { serializeBook } from "@/lib/books";
-import type { Prisma } from "@/generated/prisma/client";
+import type { FeedEventType, Prisma } from "@/generated/prisma/client";
 
 const PAGE = 15;
+
+/** Slugs de URL (`?tipo=`) pro filtro de tipo do feed — mapeados pro enum
+ * real do Prisma aqui, único ponto de tradução (spec: filtrar no backend,
+ * nunca no client, pra não quebrar a paginação por cursor). */
+const TIPO_TO_TYPE: Record<string, FeedEventType> = {
+  avaliacoes: "REVIEW",
+  concluidos: "BOOK_FINISHED",
+};
 
 /** "liked" continua lendo direto de Review (curtidas são por review, não faz
  * sentido no feed unificado de eventos) — só "all"/"following" leem de
@@ -53,6 +61,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const scope = url.searchParams.get("scope") ?? "all";
   const cursor = url.searchParams.get("cursor");
+  const tipo = url.searchParams.get("tipo");
 
   if (scope === "liked") return getLikedReviews(uid, cursor);
 
@@ -77,6 +86,10 @@ export async function GET(req: Request) {
         ...(myClubIds.length > 0 ? [{ clubId: { in: myClubIds } }] : []),
       ],
     };
+  }
+
+  if (tipo && TIPO_TO_TYPE[tipo]) {
+    where = { ...where, type: TIPO_TO_TYPE[tipo] };
   }
 
   const events = await db.feedEvent.findMany({

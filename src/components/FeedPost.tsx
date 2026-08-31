@@ -6,6 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { BookCover } from "@/components/BookCover";
 import { Spinner } from "@/components/Spinner";
 import { Stars } from "@/components/Stars";
+import { formatFeedDate } from "@/lib/format";
 import { withAt } from "@/lib/handle";
 import { useStore } from "@/lib/store";
 import type { ApiComment, ApiReview } from "@/lib/types";
@@ -181,6 +182,7 @@ export function FeedPost({ review }: { review: ApiReview }) {
               <CommentIcon />
               {commentCount}
             </button>
+            <span className="ml-auto">{formatFeedDate(new Date(review.createdAt))}</span>
           </div>
         </div>
         <Link href={`/book/${book.id}`} aria-label={book.title} className="self-start rounded-md">

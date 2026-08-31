@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { BookCover } from "@/components/BookCover";
 import { FeedPost } from "@/components/FeedPost";
 import { BookOpenIcon, GiftIcon, GroupIcon } from "@/components/icons";
+import { formatFeedDate } from "@/lib/format";
 import { withAt } from "@/lib/handle";
 import type { ApiFeedEvent, ApiReview } from "@/lib/types";
 
@@ -60,6 +61,7 @@ function SimpleEventPost({
           >
             {children}
           </Link>
+          <p className="mt-1 text-xs text-paperMuted">{formatFeedDate(new Date(event.createdAt))}</p>
         </div>
         {event.book && (
           <Link href={`/book/${event.book.id}`} aria-label={event.book.title} className="self-start rounded-md">

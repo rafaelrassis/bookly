@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { BookCover } from "@/components/BookCover";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -24,8 +25,19 @@ import { timeGreeting, weekdayName } from "@/lib/reading-pace";
 import { handleTablistKeyDown } from "@/lib/tablist";
 import { useStore } from "@/lib/store";
 import { useFeed, useTrendingBooks } from "@/lib/store/hooks";
+import type { FeedTipo } from "@/lib/store/hooks";
 import { apiErrorMessage } from "@/lib/apiError";
 import type { Book, ShelfEntry } from "@/lib/types";
+
+const FEED_TIPO_TABS: { key: FeedTipo; label: string }[] = [
+  { key: "all", label: "Tudo" },
+  { key: "avaliacoes", label: "Avaliações" },
+  { key: "concluidos", label: "Concluídos" },
+];
+
+function parseTipoParam(value: string | null): FeedTipo {
+  return value === "avaliacoes" || value === "concluidos" ? value : "all";
+}
 
 type ReadingItem = { book: Book; entry: ShelfEntry };
 type TodayData = {
@@ -291,11 +303,25 @@ function StalledBookCard({ stalled }: { stalled: NonNullable<TodayData["stalled"
   );
 }
 
-export default function HomePage() {
+function HomePageInner() {
   const name = useStore((s) => s.user.name);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [reading, setReading] = useState<ReadingItem[]>([]);
   const [today, setToday] = useState<TodayData | null>(null);
   const [feedFilter, setFeedFilter] = useState<"all" | "following">("all");
+  const feedTipo = parseTipoParam(searchParams.get("tipo"));
+  const setFeedTipo = useCallback(
+    (tipo: FeedTipo) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (tipo === "all") params.delete("tipo");
+      else params.set("tipo", tipo);
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [searchParams, router, pathname]
+  );
   const {
     items: feed,
     loading: feedLoading,
@@ -305,7 +331,7 @@ export default function HomePage() {
     emptyReason,
     error: feedError,
     retry: retryFeed,
-  } = useFeed(feedFilter);
+  } = useFeed(feedFilter, feedTipo);
   const trending = useTrendingBooks(5);
 
   useEffect(() => {
@@ -413,7 +439,28 @@ export default function HomePage() {
           </div>
         }
       >
-        <div id="feed-panel" role="tabpanel" aria-labelledby={`tab-${feedFilter}`} tabIndex={0}>
+        {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- onKeyDown aqui só delega a navegação por setas pros [role=tab] filhos (já focáveis); o tablist em si não recebe foco no padrão ARIA */}
+        <div
+          role="tablist"
+          aria-label="Filtro por tipo"
+          className="mb-3 flex gap-2"
+          onKeyDown={handleTablistKeyDown}
+        >
+          {FEED_TIPO_TABS.map(({ key, label }) => (
+            <Chip
+              key={key}
+              role="tab"
+              id={`tipo-tab-${key}`}
+              aria-controls="feed-panel"
+              aria-selected={feedTipo === key}
+              active={feedTipo === key}
+              onClick={() => setFeedTipo(key)}
+            >
+              {label}
+            </Chip>
+          ))}
+        </div>
+        <div id="feed-panel" role="tabpanel" aria-labelledby={`tab-${feedFilter} tipo-tab-${feedTipo}`} tabIndex={0}>
           {feedError ? (
             <ErrorRetry message="Não foi possível carregar o feed. Tente de novo." onRetry={retryFeed} />
           ) : feedLoading ? (
@@ -476,5 +523,15 @@ export default function HomePage() {
         <DiscoverReaders anchorId="discover-readers-aside" />
       </AsideContent>
     </div>
+  );
+}
+
+/** `useSearchParams` exige um limite de Suspense (mesmo em rota
+ * inteiramente client-side/dinâmica) — mesmo padrão de `ShelfPage`. */
+export default function HomePage() {
+  return (
+    <Suspense fallback={null}>
+      <HomePageInner />
+    </Suspense>
   );
 }
